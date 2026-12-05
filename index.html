@@ -714,6 +714,19 @@ navLinks.querySelectorAll("a").forEach(function(link) {
   });
 });
 </script>
+<!-- Supabase Connection -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+<script>
+  const SUPABASE_URL = "https://hmzgvytgvpsdsijqrkmj.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_w8OQlF7Qk7AUbmY4ToKM7A_iyfK6_al";
+
+  const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY
+  );
+
+  console.log("Supabase connected successfully!");
+</script>
 </body>
 </html>

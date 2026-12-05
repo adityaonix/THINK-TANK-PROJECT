@@ -728,40 +728,133 @@ navLinks.querySelectorAll("a").forEach(function(link) {
 
   
   
-(async function () {
-  const status = document.createElement("div");
 
-  status.style.cssText = `
-    position: fixed;
-    bottom: 15px;
-    left: 15px;
-    right: 15px;
-    z-index: 99999;
-    padding: 14px;
-    border-radius: 12px;
-    background: #17223a;
-    color: white;
-    font-size: 14px;
-    text-align: center;
-    box-shadow: 0 4px 20px #0005;
-  `;
+// Think Tank Project - Member Registration & Login
 
-  status.textContent = "Checking Supabase connection...";
-  document.body.appendChild(status);
+const authBox = document.createElement("section");
+authBox.id = "authBox";
 
-  const { error } = await supabaseClient
-    .from("profiles")
-    .select("id")
-    .limit(1);
+authBox.innerHTML = `
+  <div style="
+    max-width:420px;
+    margin:40px auto;
+    padding:25px;
+    background:#17223a;
+    color:white;
+    border-radius:16px;
+    font-family:Arial;
+    box-shadow:0 4px 20px #0005;
+  ">
+    <h2 style="text-align:center">Member Access</h2>
+
+    <input id="memberName" type="text"
+      placeholder="Full Name"
+      style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box">
+
+    <input id="memberEmail" type="email"
+      placeholder="Email Address"
+      style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box">
+
+    <input id="memberPassword" type="password"
+      placeholder="Password"
+      style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box">
+
+    <button id="signupBtn" style="width:100%;padding:12px;margin:8px 0">
+      Create Account
+    </button>
+
+    <button id="loginBtn" style="width:100%;padding:12px;margin:8px 0">
+      Login
+    </button>
+
+    <button id="logoutBtn" style="width:100%;padding:12px;margin:8px 0;display:none">
+      Logout
+    </button>
+
+    <p id="authMessage" style="text-align:center"></p>
+    <div id="memberInfo"></div>
+  </div>
+`;
+
+document.body.appendChild(authBox);
+
+const message = document.getElementById("authMessage");
+
+document.getElementById("signupBtn").onclick = async () => {
+  const name = document.getElementById("memberName").value.trim();
+  const email = document.getElementById("memberEmail").value.trim();
+  const password = document.getElementById("memberPassword").value;
+
+  if (!name || !email || password.length < 8) {
+    message.textContent = "Name, email and 8-character password required.";
+    return;
+  }
+
+  const { data, error } = await supabaseClient.auth.signUp({
+    email,
+    password,
+    options: {
+      data: { display_name: name }
+    }
+  });
+
+  message.textContent = error
+    ? error.message
+    : "Registration successful. Please verify your email before login.";
+};
+
+document.getElementById("loginBtn").onclick = async () => {
+  const email = document.getElementById("memberEmail").value.trim();
+  const password = document.getElementById("memberPassword").value;
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({
+    email,
+    password
+  });
 
   if (error) {
-    status.textContent = "Supabase Error: " + error.message;
-    status.style.background = "#991b1b";
-  } else {
-    status.textContent = "Supabase Connected Successfully!";
-    status.style.background = "#166534";
+    message.textContent = error.message;
+    return;
+  }
+
+  await showMember(data.user);
+};
+
+async function showMember(user) {
+  const { data: profile, error } = await supabaseClient
+    .from("profiles")
+    .select("display_name, role")
+    .eq("id", user.id)
+    .single();
+
+  if (error) {
+    message.textContent = "Logged in, but profile could not be loaded.";
+    return;
+  }
+
+  message.textContent = "Login successful!";
+  document.getElementById("memberInfo").textContent =
+    "Welcome, " + (profile.display_name || user.email) +
+    " | Role: " + profile.role;
+
+  document.getElementById("signupBtn").style.display = "none";
+  document.getElementById("loginBtn").style.display = "none";
+  document.getElementById("logoutBtn").style.display = "block";
+}
+
+document.getElementById("logoutBtn").onclick = async () => {
+  await supabaseClient.auth.signOut();
+  location.reload();
+};
+
+(async () => {
+  const { data } = await supabaseClient.auth.getSession();
+
+  if (data.session) {
+    await showMember(data.session.user);
   }
 })();
+
 </script>
 </body>
 </html>

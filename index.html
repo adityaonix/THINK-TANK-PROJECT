@@ -727,6 +727,18 @@ navLinks.querySelectorAll("a").forEach(function(link) {
   );
 
   console.log("Supabase connected successfully!");
+  (async function () {
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("id")
+    .limit(1);
+
+  if (error) {
+    console.log("Supabase API responded:", error.message);
+  } else {
+    console.log("Supabase database connected successfully!");
+  }
+})();
 </script>
 </body>
 </html>

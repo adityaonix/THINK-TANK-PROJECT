@@ -793,7 +793,7 @@ document.getElementById("signupBtn").onclick = async () => {
   const { data, error } = await supabaseClient.auth.signUp({
     email,
     password,
-    options: {
+    options: {emailRedirectTo: "https://adityaonix.github.io/THINK-TANK-PROJECT/",
       data: { display_name: name }
     }
   });

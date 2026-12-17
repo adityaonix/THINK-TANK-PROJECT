@@ -729,131 +729,128 @@ navLinks.querySelectorAll("a").forEach(function(link) {
   
   
 
-// Think Tank Project - Member Registration & Login
 
+// Think Tank Project - Username Authentication
 const authBox = document.createElement("section");
-authBox.id = "authBox";
-
+authBox.id = "auth";
 authBox.innerHTML = `
-  <div style="
-    max-width:420px;
-    margin:40px auto;
-    padding:25px;
-    background:#17223a;
-    color:white;
-    border-radius:16px;
-    font-family:Arial;
-    box-shadow:0 4px 20px #0005;
-  ">
-    <h2 style="text-align:center">Member Access</h2>
-
-    <input id="memberName" type="text"
-      placeholder="Full Name"
-      style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box">
-
-    <input id="memberusername" type="username"
-      placeholder="Create Username"
-      style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box">
-
-    <input id="memberPassword" type="password"
-      placeholder="Password"
-      style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box">
-
-    <button id="signupBtn" style="width:100%;padding:12px;margin:8px 0">
-      Create Account
-    </button>
-
-    <button id="loginBtn" style="width:100%;padding:12px;margin:8px 0">
-      Login
-    </button>
-
-    <button id="logoutBtn" style="width:100%;padding:12px;margin:8px 0;display:none">
-      Logout
-    </button>
-
-    <p id="authMessage" style="text-align:center"></p>
-    <div id="memberInfo"></div>
+  <div class="container" style="max-width:520px">
+    <div class="section-label">MEMBER & OWNER ACCESS</div>
+    <h2 class="section-title">Welcome to Think Tank</h2>
+    <p class="section-description">Sign in to continue your learning journey.</p>
+    <div style="margin:30px auto 0;padding:26px;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:0 16px 45px #0004">
+      <div style="display:flex;gap:10px;margin-bottom:18px">
+        <button type="button" id="memberTab" class="btn btn-primary" style="flex:1;cursor:pointer">Member</button>
+        <button type="button" id="ownerTab" class="btn btn-outline" style="flex:1;cursor:pointer">Owner</button>
+      </div>
+      <form id="authForm">
+        <label id="displayNameLabel" for="displayName" style="display:block;color:var(--muted);font-size:13px;margin:10px 0 5px">Full name</label>
+        <input id="displayName" autocomplete="name" maxlength="60" placeholder="Your full name" style="width:100%;padding:13px;border-radius:9px;border:1px solid var(--border);background:#0b1220;color:white;box-sizing:border-box">
+        <label for="username" style="display:block;color:var(--muted);font-size:13px;margin:12px 0 5px">Username</label>
+        <input id="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" placeholder="e.g. aditya_10" required style="width:100%;padding:13px;border-radius:9px;border:1px solid var(--border);background:#0b1220;color:white;box-sizing:border-box">
+        <label for="password" style="display:block;color:var(--muted);font-size:13px;margin:12px 0 5px">Password</label>
+        <input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required style="width:100%;padding:13px;border-radius:9px;border:1px solid var(--border);background:#0b1220;color:white;box-sizing:border-box">
+        <button id="submitAuth" type="submit" class="btn btn-primary" style="width:100%;border:0;margin-top:18px;cursor:pointer">Login</button>
+        <button id="switchMode" type="button" class="btn btn-outline" style="width:100%;margin-top:9px;cursor:pointer">Create member account</button>
+      </form>
+      <button id="logoutBtn" type="button" class="btn btn-outline" style="display:none;width:100%;margin-top:16px;cursor:pointer">Logout</button>
+      <p id="authMessage" role="status" aria-live="polite" style="text-align:center;color:var(--muted);font-size:13px;margin-top:15px"></p>
+      <div id="memberInfo" style="text-align:center;color:var(--cyan);font-size:14px"></div>
+      <p style="color:var(--muted);font-size:11px;text-align:center;margin-top:15px">Usernames: 3–24 letters, numbers or underscores. Password: minimum 8 characters.</p>
+    </div>
   </div>
 `;
+document.querySelector("main").appendChild(authBox);
 
-document.body.appendChild(authBox);
+let authRole = "member";
+let authMode = "login";
+const authMessage = document.getElementById("authMessage");
+const displayNameInput = document.getElementById("displayName");
+const displayNameLabel = document.getElementById("displayNameLabel");
+const authSubmit = document.getElementById("submitAuth");
+const switchMode = document.getElementById("switchMode");
+const memberTab = document.getElementById("memberTab");
+const ownerTab = document.getElementById("ownerTab");
 
-const message = document.getElementById("authMessage");
+function renderAuthMode() {
+  const isOwner = authRole === "owner";
+  displayNameInput.style.display = isOwner || authMode === "login" ? "none" : "block";
+  displayNameLabel.style.display = isOwner || authMode === "login" ? "none" : "block";
+  switchMode.style.display = isOwner ? "none" : "block";
+  authSubmit.textContent = authMode === "register" && !isOwner ? "Create Account" : "Login";
+  switchMode.textContent = authMode === "register" ? "Already a member? Login" : "Create member account";
+  memberTab.className = "btn " + (!isOwner ? "btn-primary" : "btn-outline");
+  ownerTab.className = "btn " + (isOwner ? "btn-primary" : "btn-outline");
+  document.getElementById("password").autocomplete = authMode === "register" ? "new-password" : "current-password";
+}
+memberTab.addEventListener("click", () => { authRole = "member"; authMode = "login"; authMessage.textContent = ""; renderAuthMode(); });
+ownerTab.addEventListener("click", () => { authRole = "owner"; authMode = "login"; authMessage.textContent = "Owner account is created separately by the project owner."; renderAuthMode(); });
+switchMode.addEventListener("click", () => { authMode = authMode === "login" ? "register" : "login"; authMessage.textContent = ""; renderAuthMode(); });
 
-document.getElementById("signupBtn").onclick = async () => {
-  const name = document.getElementById("memberName").value.trim();
-  const email = document.getElementById("memberEmail").value.trim();
-  const password = document.getElementById("memberPassword").value;
-
-  if (!name || !email || password.length < 8) {
-    message.textContent = "Name, email and 8-character password required.";
-    return;
-  }
-
-  const { data, error } = await supabaseClient.auth.signUp({
-    email,
-    password,
-    options: {emailRedirectTo: "https://adityaonix.github.io/THINK-TANK-PROJECT/",
-      data: { display_name: name }
-    }
+async function callUsernameAuth(action, payload) {
+  const response = await fetch(SUPABASE_URL + "/functions/v1/username-auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY },
+    body: JSON.stringify({ action, ...payload })
   });
-
-  message.textContent = error
-    ? error.message
-    : "Registration successful. Please verify your email before login.";
-};
-
-document.getElementById("loginBtn").onclick = async () => {
-  const email = document.getElementById("memberEmail").value.trim();
-  const password = document.getElementById("memberPassword").value;
-
-  const { data, error } = await supabaseClient.auth.signInWithPassword({
-    email,
-    password
-  });
-
-  if (error) {
-    message.textContent = error.message;
-    return;
-  }
-
-  await showMember(data.user);
-};
-
-async function showMember(user) {
-  const { data: profile, error } = await supabaseClient
-    .from("profiles")
-    .select("display_name, role")
-    .eq("id", user.id)
-    .single();
-
-  if (error) {
-    message.textContent = "Logged in, but profile could not be loaded.";
-    return;
-  }
-
-  message.textContent = "Login successful!";
-  document.getElementById("memberInfo").textContent =
-    "Welcome, " + (profile.display_name || user.email) +
-    " | Role: " + profile.role;
-
-  document.getElementById("signupBtn").style.display = "none";
-  document.getElementById("loginBtn").style.display = "none";
-  document.getElementById("logoutBtn").style.display = "block";
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Authentication failed. Please try again.");
+  return result;
 }
 
-document.getElementById("logoutBtn").onclick = async () => {
-  await supabaseClient.auth.signOut();
-  location.reload();
-};
+document.getElementById("authForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  authSubmit.disabled = true;
+  authSubmit.textContent = "Please wait…";
+  authMessage.textContent = "";
+  const username = document.getElementById("username").value.trim().toLowerCase();
+  const password = document.getElementById("password").value;
+  const displayName = displayNameInput.value.trim();
+  try {
+    const action = authRole === "member" && authMode === "register" ? "register" : "login";
+    const result = await callUsernameAuth(action, {
+      username, password, displayName, role: authRole
+    });
+    const { error: sessionError } = await supabaseClient.auth.setSession({
+      access_token: result.session.access_token,
+      refresh_token: result.session.refresh_token
+    });
+    if (sessionError) throw sessionError;
+    await showSignedInUser(result.user);
+  } catch (error) {
+    authMessage.textContent = error.message || "Something went wrong.";
+  } finally {
+    authSubmit.disabled = false;
+    renderAuthMode();
+  }
+});
 
+async function showSignedInUser(user) {
+  document.getElementById("authForm").style.display = "none";
+  document.getElementById("logoutBtn").style.display = "block";
+  document.getElementById("memberInfo").textContent =
+    "Welcome, " + (user.display_name || user.username) + " · " + user.role;
+  authMessage.textContent = "Login successful.";
+}
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  await supabaseClient.auth.signOut();
+  document.getElementById("authForm").reset();
+  document.getElementById("authForm").style.display = "block";
+  document.getElementById("logoutBtn").style.display = "none";
+  document.getElementById("memberInfo").textContent = "";
+  authMessage.textContent = "You have been logged out.";
+  authRole = "member"; authMode = "login"; renderAuthMode();
+});
 (async () => {
   const { data } = await supabaseClient.auth.getSession();
-
   if (data.session) {
-    await showMember(data.session.user);
+    const user = data.session.user;
+    const { data: profile } = await supabaseClient.from("profiles")
+      .select("username, display_name, role").eq("id", user.id).single();
+    if (profile) await showSignedInUser(profile);
   }
 })();
+renderAuthMode();
 
 </script>
 </body>

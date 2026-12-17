@@ -835,7 +835,7 @@ navLinks.querySelectorAll("a").forEach(function(link) {
     try {
       const response = await fetch(SUPABASE_URL + "/functions/v1/username-auth", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "apikey": SUPABASE_KEY, "Authorization": "Bearer " + token },
+        headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + token },
         body: JSON.stringify({ action: "manage_member", memberId, status })
       });
       const result = await response.json();

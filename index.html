@@ -714,147 +714,220 @@ navLinks.querySelectorAll("a").forEach(function(link) {
   });
 });
 </script>
-<!-- Supabase Connection -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+<!-- Think Tank Project authentication -->
+<style>
+#tt-auth{max-width:520px;margin:64px auto;padding:28px;background:linear-gradient(145deg,#17223a,#111a2d);border:1px solid rgba(85,217,233,.22);border-radius:20px;color:#f5f6ff;box-shadow:0 18px 55px #0005}
+#tt-auth h2{margin:0 0 8px;text-align:center;font-size:1.8rem}
+#tt-auth .tt-sub{color:#9ba8bf;text-align:center;margin:0 0 22px}
+#tt-auth .tt-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+#tt-auth button,#tt-auth input{font:inherit}
+#tt-auth .tt-tab{border:1px solid #34435e;background:#111a2d;color:#cbd5e1;border-radius:10px;padding:11px;cursor:pointer}
+#tt-auth .tt-tab.active{background:#263c60;border-color:#55d9e9;color:#fff}
+#tt-auth label{display:block;font-size:.9rem;color:#cbd5e1;margin:12px 0 6px}
+#tt-auth input{width:100%;box-sizing:border-box;padding:13px 14px;border:1px solid #34435e;border-radius:10px;background:#0d1525;color:#fff;outline:none}
+#tt-auth input:focus{border-color:#55d9e9;box-shadow:0 0 0 3px #55d9e922}
+#tt-auth .tt-submit{width:100%;margin-top:18px;padding:13px;border:0;border-radius:10px;background:linear-gradient(90deg,#8967ff,#35bfd5);color:#08111f;font-weight:700;cursor:pointer}
+#tt-auth .tt-submit:disabled{opacity:.6;cursor:wait}
+#tt-auth .tt-message{min-height:24px;margin:14px 0 0;text-align:center;color:#9fe7ee;font-size:.92rem}
+#tt-auth .tt-note{color:#8392aa;font-size:.8rem;line-height:1.5;text-align:center;margin:14px 0 0}
+#tt-auth .tt-logout{display:none;background:transparent;border:1px solid #52617b;color:#fff;border-radius:9px;padding:10px 16px;cursor:pointer;margin:16px auto 0}
+@media(max-width:600px){#tt-auth{margin:38px 16px;padding:22px}}
+</style>
+<section id="tt-auth" aria-labelledby="tt-auth-title">
+  <h2 id="tt-auth-title">Think Tank Access</h2>
+  <p class="tt-sub">Learn beyond limits. Sign in to your space.</p>
+  <div class="tt-tabs">
+    <button class="tt-tab active" type="button" data-role="member">Member</button>
+    <button class="tt-tab" type="button" data-role="owner">Owner</button>
+  </div>
+  <form id="tt-auth-form">
+    <div id="tt-name-wrap">
+      <label for="tt-display-name">Full name</label>
+      <input id="tt-display-name" autocomplete="name" maxlength="60" placeholder="Your full name">
+    </div>
+    <label for="tt-username">Username</label>
+    <input id="tt-username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required placeholder="e.g. aditya_10">
+    <label for="tt-password">Password</label>
+    <input id="tt-password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters">
+    <button class="tt-submit" id="tt-submit" type="submit">Create member account</button>
+  </form>
+  <p class="tt-message" id="tt-message" role="status" aria-live="polite"></p>
+  <div id="tt-session" hidden style="text-align:center">
+    <p id="tt-welcome"></p>
+    <div id="tt-owner-dashboard" hidden style="margin-top:24px;text-align:left">
+      <h3 style="color:#55d9e9;margin-bottom:8px">Owner Dashboard</h3>
+      <p id="tt-owner-stats" style="color:#cbd5e1;margin-bottom:14px">Loading member data…</p>
+      <input id="tt-member-search" type="search" placeholder="Search members by name or username" aria-label="Search members" style="margin-bottom:12px">
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:.88rem">
+          <thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Member</th><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Username</th><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Class</th></tr></thead>
+          <tbody id="tt-member-rows"><tr><td colspan="3" style="padding:12px;color:#9ba8bf">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <p id="tt-owner-error" role="status" style="color:#ff9b9b;margin-top:10px"></p>
+    </div>
+    <button class="tt-logout" id="tt-logout" type="button">Log out</button>
+  </div>
+  <p class="tt-note" id="tt-note">Usernames use 3–24 letters, numbers or underscores. Passwords must be at least 8 characters. Owner access is restricted.</p>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+(() => {
   const SUPABASE_URL = "https://hmzgvytgvpsdsijqrkmj.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_w8OQlF7Qk7AUbmY4ToKM7A_iyfK6_al";
+  const AUTH_URL = SUPABASE_URL + "/functions/v1/username-auth";
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const box = document.getElementById("tt-auth");
+  const form = document.getElementById("tt-auth-form");
+  const nameWrap = document.getElementById("tt-name-wrap");
+  const nameInput = document.getElementById("tt-display-name");
+  const usernameInput = document.getElementById("tt-username");
+  const passwordInput = document.getElementById("tt-password");
+  const submit = document.getElementById("tt-submit");
+  const message = document.getElementById("tt-message");
+  const sessionBox = document.getElementById("tt-session");
+  const welcome = document.getElementById("tt-welcome");
+  const logout = document.getElementById("tt-logout");
+  const ownerDashboard = document.getElementById("tt-owner-dashboard");
+  const ownerStats = document.getElementById("tt-owner-stats");
+  const memberRows = document.getElementById("tt-member-rows");
+  const memberSearch = document.getElementById("tt-member-search");
+  const ownerError = document.getElementById("tt-owner-error");
+  let ownerMembers = [];
+  const tabs = [...box.querySelectorAll(".tt-tab")];
 
-  const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_ANON_KEY
-  );
-
-  
-  
-
-// Think Tank Project - Member Registration & Login
-
-const authBox = document.createElement("section");
-authBox.id = "authBox";
-
-authBox.innerHTML = `
-  <div style="
-    max-width:420px;
-    margin:40px auto;
-    padding:25px;
-    background:#17223a;
-    color:white;
-    border-radius:16px;
-    font-family:Arial;
-    box-shadow:0 4px 20px #0005;
-  ">
-    <h2 style="text-align:center">Member Access</h2>
-
-    <input id="memberName" type="text"
-      placeholder="Full Name"
-      style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box">
-
-    <input id="memberusername" type="username"
-      placeholder="Create Username"
-      style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box">
-
-    <input id="memberPassword" type="password"
-      placeholder="Password"
-      style="width:100%;padding:12px;margin:8px 0;box-sizing:border-box">
-
-    <button id="signupBtn" style="width:100%;padding:12px;margin:8px 0">
-      Create Account
-    </button>
-
-    <button id="loginBtn" style="width:100%;padding:12px;margin:8px 0">
-      Login
-    </button>
-
-    <button id="logoutBtn" style="width:100%;padding:12px;margin:8px 0;display:none">
-      Logout
-    </button>
-
-    <p id="authMessage" style="text-align:center"></p>
-    <div id="memberInfo"></div>
-  </div>
-`;
-
-document.body.appendChild(authBox);
-
-const message = document.getElementById("authMessage");
-
-document.getElementById("signupBtn").onclick = async () => {
-  const name = document.getElementById("memberName").value.trim();
-  const email = document.getElementById("memberEmail").value.trim();
-  const password = document.getElementById("memberPassword").value;
-
-  if (!name || !email || password.length < 8) {
-    message.textContent = "Name, email and 8-character password required.";
-    return;
+  function renderOwnerMembers() {
+    const q = memberSearch.value.trim().toLowerCase();
+    const filtered = ownerMembers.filter(member =>
+      [member.display_name, member.username, member.class_name].some(value => String(value || "").toLowerCase().includes(q))
+    );
+    memberRows.replaceChildren();
+    if (!filtered.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 3; td.textContent = "No matching members."; td.style.padding = "12px";
+      tr.appendChild(td); memberRows.appendChild(tr); return;
+    }
+    filtered.forEach(member => {
+      const tr = document.createElement("tr");
+      [member.display_name || member.full_name || "Member", member.username || "—", member.class_name || "—"].forEach(value => {
+        const td = document.createElement("td");
+        td.textContent = value;
+        td.style.cssText = "padding:10px 9px;border-bottom:1px solid #26344c;color:#e7ecf8";
+        tr.appendChild(td);
+      });
+      memberRows.appendChild(tr);
+    });
   }
+  async function loadOwnerDashboard() {
+    ownerDashboard.hidden = false;
+    ownerError.textContent = "";
+    ownerStats.textContent = "Loading member data…";
+    const { data, error } = await client.from("profiles")
+      .select("id, username, display_name, full_name, class_name, role, created_at")
+      .eq("role", "member").order("created_at", { ascending: false }).limit(100);
+    if (error) {
+      ownerStats.textContent = "Could not load member data.";
+      ownerError.textContent = "Access denied or database policy needs adjustment.";
+      return;
+    }
+    ownerMembers = data || [];
+    ownerStats.textContent = ownerMembers.length + " member account(s) shown (maximum 100).";
+    renderOwnerMembers();
+  }
+  memberSearch.addEventListener("input", renderOwnerMembers);
+  let role = "member";
+  let mode = "register";
 
-  const { data, error } = await supabaseClient.auth.signUp({
-    email,
-    password,
-    options: {emailRedirectTo: "https://adityaonix.github.io/THINK-TANK-PROJECT/",
-      data: { display_name: name }
+  const say = (text, bad = false) => {
+    message.textContent = text;
+    message.style.color = bad ? "#ff9b9b" : "#9fe7ee";
+  };
+  function setMode(next) {
+    mode = next;
+    nameWrap.hidden = mode !== "register" || role !== "member";
+    submit.textContent = mode === "register" ? "Create member account" : "Log in";
+    passwordInput.autocomplete = mode === "register" ? "new-password" : "current-password";
+  }
+  tabs.forEach(tab => tab.addEventListener("click", () => {
+    role = tab.dataset.role;
+    tabs.forEach(t => t.classList.toggle("active", t === tab));
+    setMode(role === "member" ? "register" : "login");
+    say(role === "owner" ? "Owner login only. Public owner registration is disabled." : "");
+  }));
+  const modeToggle = document.createElement("button");
+  modeToggle.type = "button";
+  modeToggle.className = "tt-tab";
+  modeToggle.style.width = "100%";
+  modeToggle.style.marginTop = "9px";
+  modeToggle.textContent = "Already registered? Log in";
+  form.appendChild(modeToggle);
+  modeToggle.addEventListener("click", () => {
+    if (role !== "member") return;
+    setMode(mode === "register" ? "login" : "register");
+    modeToggle.textContent = mode === "register" ? "Already registered? Log in" : "New here? Create an account";
+    say("");
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const username = usernameInput.value.trim().toLowerCase();
+    const password = passwordInput.value;
+    const displayName = nameInput.value.trim();
+    if (!/^[a-z0-9_]{3,24}$/.test(username)) return say("Username must be 3–24 letters, numbers or underscores.", true);
+    if (password.length < 8) return say("Password must be at least 8 characters.", true);
+    if (mode === "register" && displayName.length < 2) return say("Please enter your full name.", true);
+    submit.disabled = true;
+    say(mode === "register" ? "Creating your account…" : "Signing in…");
+    try {
+      const response = await fetch(AUTH_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY },
+        body: JSON.stringify({ action: mode, username, password, displayName, role })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Authentication failed. Please try again.");
+      const { error: sessionError } = await client.auth.setSession({
+        access_token: result.session.access_token,
+        refresh_token: result.session.refresh_token
+      });
+      if (sessionError) throw sessionError;
+      say(mode === "register" ? "Account created successfully." : "Login successful.");
+      welcome.textContent = "Welcome, " + (result.user.display_name || result.user.username) + " · " + result.user.role;
+      sessionBox.hidden = false;
+      if (result.user.role === "owner") await loadOwnerDashboard();
+      logout.style.display = "inline-block";
+      form.hidden = true;
+      box.querySelector(".tt-tabs").hidden = true;
+    } catch (error) {
+      say(error.message || "Something went wrong. Please try again.", true);
+    } finally {
+      submit.disabled = false;
     }
   });
-
-  message.textContent = error
-    ? error.message
-    : "Registration successful. Please verify your email before login.";
-};
-
-document.getElementById("loginBtn").onclick = async () => {
-  const email = document.getElementById("memberEmail").value.trim();
-  const password = document.getElementById("memberPassword").value;
-
-  const { data, error } = await supabaseClient.auth.signInWithPassword({
-    email,
-    password
+  logout.addEventListener("click", async () => {
+    await client.auth.signOut();
+    location.reload();
   });
-
-  if (error) {
-    message.textContent = error.message;
-    return;
+  async function restoreSession() {
+    const { data } = await client.auth.getSession();
+    if (!data.session) return;
+    const { data: profile } = await client.from("profiles")
+      .select("display_name, username, role").eq("id", data.session.user.id).maybeSingle();
+    if (!profile) { await client.auth.signOut(); return; }
+    welcome.textContent = "Welcome back, " + (profile.display_name || profile.username) + " · " + profile.role;
+    sessionBox.hidden = false;
+    if (profile.role === "owner") await loadOwnerDashboard();
+    logout.style.display = "inline-block";
+    form.hidden = true;
+    box.querySelector(".tt-tabs").hidden = true;
+    say("You are signed in.");
   }
-
-  await showMember(data.user);
-};
-
-async function showMember(user) {
-  const { data: profile, error } = await supabaseClient
-    .from("profiles")
-    .select("display_name, role")
-    .eq("id", user.id)
-    .single();
-
-  if (error) {
-    message.textContent = "Logged in, but profile could not be loaded.";
-    return;
-  }
-
-  message.textContent = "Login successful!";
-  document.getElementById("memberInfo").textContent =
-    "Welcome, " + (profile.display_name || user.email) +
-    " | Role: " + profile.role;
-
-  document.getElementById("signupBtn").style.display = "none";
-  document.getElementById("loginBtn").style.display = "none";
-  document.getElementById("logoutBtn").style.display = "block";
-}
-
-document.getElementById("logoutBtn").onclick = async () => {
-  await supabaseClient.auth.signOut();
-  location.reload();
-};
-
-(async () => {
-  const { data } = await supabaseClient.auth.getSession();
-
-  if (data.session) {
-    await showMember(data.session.user);
-  }
+  const footer = document.querySelector("footer");
+  if (footer) footer.before(box);
+  setMode("register");
+  restoreSession();
 })();
-
 </script>
 </body>
 </html>

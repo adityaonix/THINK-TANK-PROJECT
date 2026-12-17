@@ -761,8 +761,8 @@ navLinks.querySelectorAll("a").forEach(function(link) {
       <input id="tt-member-search" type="search" placeholder="Search members by name or username" aria-label="Search members" style="margin-bottom:12px">
       <div style="overflow-x:auto">
         <table style="width:100%;border-collapse:collapse;font-size:.88rem">
-          <thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Member</th><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Username</th><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Class</th></tr></thead>
-          <tbody id="tt-member-rows"><tr><td colspan="3" style="padding:12px;color:#9ba8bf">Loading…</td></tr></tbody>
+          <thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Member</th><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Username</th><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Class</th><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Status</th><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Action</th></tr></thead>
+          <tbody id="tt-member-rows"><tr><td colspan="5" style="padding:12px;color:#9ba8bf">Loading…</td></tr></tbody>
         </table>
       </div>
       <p id="tt-owner-error" role="status" style="color:#ff9b9b;margin-top:10px"></p>
@@ -804,28 +804,58 @@ navLinks.querySelectorAll("a").forEach(function(link) {
     );
     memberRows.replaceChildren();
     if (!filtered.length) {
-      const tr = document.createElement("tr");
-      const td = document.createElement("td");
-      td.colSpan = 3; td.textContent = "No matching members."; td.style.padding = "12px";
+      const tr = document.createElement("tr"), td = document.createElement("td");
+      td.colSpan = 5; td.textContent = "No matching members."; td.style.padding = "12px";
       tr.appendChild(td); memberRows.appendChild(tr); return;
     }
     filtered.forEach(member => {
       const tr = document.createElement("tr");
-      [member.display_name || member.full_name || "Member", member.username || "—", member.class_name || "—"].forEach(value => {
+      [member.display_name || member.full_name || "Member", member.username || "—", member.class_name || "—", member.account_status || "active"].forEach(value => {
         const td = document.createElement("td");
-        td.textContent = value;
-        td.style.cssText = "padding:10px 9px;border-bottom:1px solid #26344c;color:#e7ecf8";
+        td.textContent = value; td.style.padding = "9px"; td.style.borderBottom = "1px solid #26344c";
         tr.appendChild(td);
       });
+      const actionCell = document.createElement("td");
+      actionCell.style.padding = "9px";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = member.account_status === "inactive" ? "Activate" : "Deactivate";
+      button.style.cssText = "padding:7px 10px;border:1px solid #52617b;border-radius:8px;background:#17243a;color:#fff;cursor:pointer";
+      button.addEventListener("click", () => setMemberStatus(member.id, member.account_status === "inactive" ? "active" : "inactive", button));
+      actionCell.appendChild(button); tr.appendChild(actionCell);
       memberRows.appendChild(tr);
     });
+  }
+
+  async function setMemberStatus(memberId, status, button) {
+    button.disabled = true;
+    const { data: sessionData } = await client.auth.getSession();
+    const token = sessionData.session?.access_token;
+    if (!token) { ownerError.textContent = "Owner session expired. Please log in again."; button.disabled = false; return; }
+    try {
+      const response = await fetch(SUPABASE_URL + "/functions/v1/username-auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "apikey": SUPABASE_KEY, "Authorization": "Bearer " + token },
+        body: JSON.stringify({ action: "manage_member", memberId, status })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not update member.");
+      const member = ownerMembers.find(item => item.id === memberId);
+      if (member) member.account_status = status;
+      ownerError.textContent = "";
+      renderOwnerMembers();
+      ownerStats.textContent = ownerMembers.length + " member account(s) shown (maximum 100).";
+    } catch (error) {
+      ownerError.textContent = error.message || "Could not update member.";
+      button.disabled = false;
+    }
   }
   async function loadOwnerDashboard() {
     ownerDashboard.hidden = false;
     ownerError.textContent = "";
     ownerStats.textContent = "Loading member data…";
     const { data, error } = await client.from("profiles")
-      .select("id, username, display_name, full_name, class_name, role, created_at")
+      .select("id, username, display_name, full_name, class_name, role, account_status, created_at")
       .eq("role", "member").order("created_at", { ascending: false }).limit(100);
     if (error) {
       ownerStats.textContent = "Could not load member data.";

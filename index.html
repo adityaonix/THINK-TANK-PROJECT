@@ -755,6 +755,18 @@ navLinks.querySelectorAll("a").forEach(function(link) {
   <p class="tt-message" id="tt-message" role="status" aria-live="polite"></p>
   <div id="tt-session" hidden style="text-align:center">
     <p id="tt-welcome"></p>
+    <div id="tt-owner-dashboard" hidden style="margin-top:24px;text-align:left">
+      <h3 style="color:#55d9e9;margin-bottom:8px">Owner Dashboard</h3>
+      <p id="tt-owner-stats" style="color:#cbd5e1;margin-bottom:14px">Loading member data…</p>
+      <input id="tt-member-search" type="search" placeholder="Search members by name or username" aria-label="Search members" style="margin-bottom:12px">
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:.88rem">
+          <thead><tr><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Member</th><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Username</th><th style="text-align:left;padding:9px;border-bottom:1px solid #34435e">Class</th></tr></thead>
+          <tbody id="tt-member-rows"><tr><td colspan="3" style="padding:12px;color:#9ba8bf">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <p id="tt-owner-error" role="status" style="color:#ff9b9b;margin-top:10px"></p>
+    </div>
     <button class="tt-logout" id="tt-logout" type="button">Log out</button>
   </div>
   <p class="tt-note" id="tt-note">Usernames use 3–24 letters, numbers or underscores. Passwords must be at least 8 characters. Owner access is restricted.</p>
@@ -777,7 +789,54 @@ navLinks.querySelectorAll("a").forEach(function(link) {
   const sessionBox = document.getElementById("tt-session");
   const welcome = document.getElementById("tt-welcome");
   const logout = document.getElementById("tt-logout");
+  const ownerDashboard = document.getElementById("tt-owner-dashboard");
+  const ownerStats = document.getElementById("tt-owner-stats");
+  const memberRows = document.getElementById("tt-member-rows");
+  const memberSearch = document.getElementById("tt-member-search");
+  const ownerError = document.getElementById("tt-owner-error");
+  let ownerMembers = [];
   const tabs = [...box.querySelectorAll(".tt-tab")];
+
+  function renderOwnerMembers() {
+    const q = memberSearch.value.trim().toLowerCase();
+    const filtered = ownerMembers.filter(member =>
+      [member.display_name, member.username, member.class_name].some(value => String(value || "").toLowerCase().includes(q))
+    );
+    memberRows.replaceChildren();
+    if (!filtered.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 3; td.textContent = "No matching members."; td.style.padding = "12px";
+      tr.appendChild(td); memberRows.appendChild(tr); return;
+    }
+    filtered.forEach(member => {
+      const tr = document.createElement("tr");
+      [member.display_name || member.full_name || "Member", member.username || "—", member.class_name || "—"].forEach(value => {
+        const td = document.createElement("td");
+        td.textContent = value;
+        td.style.cssText = "padding:10px 9px;border-bottom:1px solid #26344c;color:#e7ecf8";
+        tr.appendChild(td);
+      });
+      memberRows.appendChild(tr);
+    });
+  }
+  async function loadOwnerDashboard() {
+    ownerDashboard.hidden = false;
+    ownerError.textContent = "";
+    ownerStats.textContent = "Loading member data…";
+    const { data, error } = await client.from("profiles")
+      .select("id, username, display_name, full_name, class_name, role, created_at")
+      .eq("role", "member").order("created_at", { ascending: false }).limit(100);
+    if (error) {
+      ownerStats.textContent = "Could not load member data.";
+      ownerError.textContent = "Access denied or database policy needs adjustment.";
+      return;
+    }
+    ownerMembers = data || [];
+    ownerStats.textContent = ownerMembers.length + " member account(s) shown (maximum 100).";
+    renderOwnerMembers();
+  }
+  memberSearch.addEventListener("input", renderOwnerMembers);
   let role = "member";
   let mode = "register";
 
@@ -836,6 +895,7 @@ navLinks.querySelectorAll("a").forEach(function(link) {
       say(mode === "register" ? "Account created successfully." : "Login successful.");
       welcome.textContent = "Welcome, " + (result.user.display_name || result.user.username) + " · " + result.user.role;
       sessionBox.hidden = false;
+      if (result.user.role === "owner") await loadOwnerDashboard();
       logout.style.display = "inline-block";
       form.hidden = true;
       box.querySelector(".tt-tabs").hidden = true;
@@ -857,6 +917,7 @@ navLinks.querySelectorAll("a").forEach(function(link) {
     if (!profile) { await client.auth.signOut(); return; }
     welcome.textContent = "Welcome back, " + (profile.display_name || profile.username) + " · " + profile.role;
     sessionBox.hidden = false;
+    if (profile.role === "owner") await loadOwnerDashboard();
     logout.style.display = "inline-block";
     form.hidden = true;
     box.querySelector(".tt-tabs").hidden = true;

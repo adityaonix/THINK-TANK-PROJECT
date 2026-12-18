@@ -35,9 +35,13 @@ header{height:72px;position:sticky;top:0;z-index:20;background:#0b1020ed;backdro
 <button class="navitem" data-page="profile"><span>♙</span> My Profile</button>
 <button class="navitem hidden" id="ownerNav" data-page="owner"><span>⚙</span> Owner Panel</button>
 </aside><div class="main"><div id="pageContent"></div></div></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script>
+
 <script>
-(()=>{
+document.getElementById("authSubmit").disabled=true;
+document.getElementById("modeToggle").disabled=true;
+document.querySelectorAll(".tab").forEach(t=>t.disabled=true);
+document.getElementById("authMessage").textContent="Loading secure sign-in…";
+function startThinkTank(){
 const SUPABASE_URL="https://hmzgvytgvpsdsijqrkmj.supabase.co",SUPABASE_ANON_KEY="sb_publishable_w8OQlF7Qk7AUbmY4ToKM7A_iyfK6_al",AUTH_URL=SUPABASE_URL+"/functions/v1/username-auth";
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
@@ -95,5 +99,30 @@ function bindPage(){
 }
 async function restore(){const {data}=await client.auth.getSession();if(!data.session)return;const {data:p}=await client.from("profiles").select("display_name,username,role").eq("id",data.session.user.id).maybeSingle();if(p)enterApp(p);else await client.auth.signOut()}
 setMode("register");restore();
-})();
+}
+const supabaseSdkSources=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2"];
+let supabaseSdkIndex=0;
+function loadSupabaseSdk(){
+  if(window.supabase&&typeof window.supabase.createClient==="function"){
+    try{
+      startThinkTank();
+      document.getElementById("authSubmit").disabled=false;
+      document.getElementById("modeToggle").disabled=false;
+      document.querySelectorAll(".tab").forEach(t=>t.disabled=false);
+    }catch(error){
+      document.getElementById("authMessage").textContent="App startup error: "+(error.message||"Please reload the page.");
+    }
+    return;
+  }
+  if(supabaseSdkIndex>=supabaseSdkSources.length){
+    document.getElementById("authMessage").textContent="Secure sign-in could not load. Check your internet connection, then reload this page.";
+    return;
+  }
+  const script=document.createElement("script");
+  script.src=supabaseSdkSources[supabaseSdkIndex++];
+  script.onload=loadSupabaseSdk;
+  script.onerror=loadSupabaseSdk;
+  document.head.appendChild(script);
+}
+loadSupabaseSdk();
 </script></body></html>
